@@ -1,7 +1,8 @@
 pandas
 numpy
 scikit-learn
-lightgbm
 mlflow
 openpyxl
 pytest
+databricks-sdk
+requests

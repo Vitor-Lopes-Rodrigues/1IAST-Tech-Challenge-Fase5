@@ -13,15 +13,21 @@ Projeto do Datathon da Fase 5 (Pós Tech — AI Scientist). O objetivo é constr
 ├── notebooks/
 │   ├── 01_ingestao_bronze.ipynb     # Excel -> tabelas bronze (uma por ano, tudo texto)
 │   ├── 02_qualidade_dados.ipynb     # Verificações de qualidade da bronze
-│   └── 03_silver.ipynb              # Padronização, limpeza e validação -> silver_pede
+│   ├── 03_silver.ipynb              # Padronização, limpeza e validação -> silver_pede
+│   ├── 04_gold.ipynb                # Pares de anos consecutivos e alvos -> gold_treino_modelo
+│   ├── 05_mlflow.ipynb              # Baselines, candidatos, quality gate e registro no UC
+│   ├── 06_deploy_inferencia.ipynb   # Endpoint de Model Serving, testes de entrada e cliente
+│   └── 07_monitoramento.ipynb       # Inferência em lote 2025, drift (PSI), alertas e log
 ├── src/
 │   ├── data.py                      # Regras da camada silver (testadas)
-│   ├── features.py
+│   ├── features.py                  # Features, domínio de treino e gold de inferência
 │   ├── train.py
-│   └── predict.py
+│   ├── predict.py                   # Validação de entrada e cliente de consumo
+│   └── monitoring.py                # PSI, nulos, resumo das previsões e regras de alerta
 ├── tests/
 │   ├── test_data.py                 # Testes das regras da silver
-│   └── test_input_validation.py
+│   ├── test_input_validation.py     # Testes da validação de entrada e do cliente
+│   └── test_monitoring.py           # Testes da gold de inferência, PSI e alertas
 ├── docs/
 │   ├── architecture.md
 │   ├── model_card.md
@@ -41,14 +47,27 @@ Projeto do Datathon da Fase 5 (Pós Tech — AI Scientist). O objetivo é constr
 | `qualidade_resultado` | Qualidade | Verificações sobre a bronze (completude, unicidade, validade) |
 | `silver_pede` | Silver | Uma linha por aluno e ano, tipos e nomes padronizados, sem dados pessoais |
 | `qualidade_silver` | Qualidade | Verificações pós-transformação (bloqueantes e informativas) |
+| `gold_treino_modelo` | Gold | Pares de anos consecutivos (2022→2023 treino, 2023→2024 teste) com features e alvos |
+| `gold_inferencia_2025` | Gold | Alunos de 2025 prontos para pontuação, com marcação de fora do domínio de treino |
+| `monitoramento_predicoes` | Monitoramento | Log das previsões em lote (append, com versão do modelo e horário) |
+| `monitoramento_drift` | Monitoramento | PSI, nulos e médias por feature a cada execução |
+| `monitoramento_alertas` | Monitoramento | Alertas disparados pelas regras do plano de monitoramento |
+
+Modelo registrado: `workspace.passos_magicos.modelo_piorou` (alias `@champion`), servido no endpoint `passos-magicos-piorou`.
 
 ## Como executar
 
-> A preencher conforme o projeto avançar.
-
 1. Clonar o repositório no Databricks via **Workspace → Git folders**.
-2. Fazer o upload da base de dados para um Volume do Unity Catalog.
-3. Executar os notebooks em ordem numérica (`01` → `02` → `03` → ...).
+2. Criar o schema e o volume, e fazer o upload da base para o volume:
+   ```sql
+   CREATE SCHEMA IF NOT EXISTS workspace.passos_magicos;
+   CREATE VOLUME IF NOT EXISTS workspace.passos_magicos.raw;
+   ```
+3. Executar os notebooks em ordem numérica:
+   - `01` a `04`: dados até a gold;
+   - `05`: treino, quality gate e registro;
+   - `06`: endpoint e cliente;
+   - `07`: monitoramento.
 
 Testes locais:
 
