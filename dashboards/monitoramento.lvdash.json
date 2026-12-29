@@ -1,0 +1,1283 @@
+{
+  "datasets": [
+    {
+      "name": "ds_kpi",
+      "displayName": "Resumo da última execução",
+      "queryLines": [
+        "WITH p AS (SELECT * FROM monitoramento_predicoes WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes)),\n",
+        "a AS (SELECT count(*) AS n_alertas FROM monitoramento_alertas WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes)),\n",
+        "d AS (SELECT max(psi) AS psi_max FROM monitoramento_drift WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes) AND periodo LIKE 'inferencia%')\n",
+        "SELECT max(p.ts_execucao) AS ultima_execucao,\n",
+        "       max(p.versao_modelo) AS versao_modelo,\n",
+        "       max(p.limiar) AS limiar,\n",
+        "       count(*) AS alunos,\n",
+        "       avg(CASE WHEN p.fora_dominio THEN 1.0 ELSE 0.0 END) AS taxa_fora_dominio,\n",
+        "       sum(CASE WHEN NOT p.fora_dominio AND p.sinalizado THEN 1 ELSE 0 END) AS sinalizados,\n",
+        "       sum(CASE WHEN NOT p.fora_dominio AND p.sinalizado THEN 1 ELSE 0 END)\n",
+        "         / sum(CASE WHEN NOT p.fora_dominio THEN 1 ELSE 0 END) AS taxa_sinalizados,\n",
+        "       max(a.n_alertas) AS n_alertas,\n",
+        "       max(d.psi_max) AS psi_max\n",
+        "FROM p CROSS JOIN a CROSS JOIN d"
+      ]
+    },
+    {
+      "name": "ds_fase",
+      "displayName": "Sinalizados por fase",
+      "queryLines": [
+        "SELECT CASE WHEN fase = 0 THEN 'ALFA' ELSE concat('Fase ', cast(cast(fase AS INT) AS STRING)) END AS fase_label,\n",
+        "       CASE WHEN fase > 8 THEN 'Fora do domínio de treino' ELSE 'Dentro do domínio' END AS dominio,\n",
+        "       count(*) AS alunos,\n",
+        "       sum(CASE WHEN sinalizado THEN 1 ELSE 0 END) AS sinalizados,\n",
+        "       avg(CASE WHEN sinalizado THEN 1.0 ELSE 0.0 END) AS taxa_sinalizados,\n",
+        "       avg(prob_piorou) AS prob_media\n",
+        "FROM monitoramento_predicoes\n",
+        "WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes)\n",
+        "GROUP BY ALL\n",
+        "ORDER BY min(fase)"
+      ]
+    },
+    {
+      "name": "ds_genero",
+      "displayName": "Sinalizados por gênero",
+      "queryLines": [
+        "SELECT CASE genero WHEN 'F' THEN 'Feminino' WHEN 'M' THEN 'Masculino' ELSE 'Não informado' END AS genero_label,\n",
+        "       count(*) AS alunos,\n",
+        "       avg(CASE WHEN sinalizado THEN 1.0 ELSE 0.0 END) AS taxa_sinalizados\n",
+        "FROM monitoramento_predicoes\n",
+        "WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes) AND NOT fora_dominio\n",
+        "GROUP BY ALL\n",
+        "ORDER BY genero_label"
+      ]
+    },
+    {
+      "name": "ds_prob",
+      "displayName": "Probabilidades previstas",
+      "queryLines": [
+        "SELECT prob_piorou,\n",
+        "       CASE WHEN fora_dominio THEN 'Fora do domínio de treino' ELSE 'Dentro do domínio' END AS dominio\n",
+        "FROM monitoramento_predicoes\n",
+        "WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes)"
+      ]
+    },
+    {
+      "name": "ds_drift",
+      "displayName": "Drift por feature",
+      "queryLines": [
+        "SELECT feature,\n",
+        "       CASE WHEN periodo LIKE 'inferencia%' THEN 'População 2025' ELSE 'Teste 2023 (controle)' END AS periodo_label,\n",
+        "       psi,\n",
+        "       nivel,\n",
+        "       nulos_atual - nulos_ref AS aumento_nulos\n",
+        "FROM monitoramento_drift\n",
+        "WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes)\n",
+        "ORDER BY feature"
+      ]
+    },
+    {
+      "name": "ds_alertas",
+      "displayName": "Alertas da última execução",
+      "queryLines": [
+        "SELECT alvo, regra, round(valor, 3) AS valor, limite, mensagem\n",
+        "FROM monitoramento_alertas\n",
+        "WHERE ts_execucao = (SELECT max(ts_execucao) FROM monitoramento_predicoes)\n",
+        "ORDER BY regra, valor DESC"
+      ]
+    },
+    {
+      "name": "ds_historico",
+      "displayName": "Histórico de execuções",
+      "queryLines": [
+        "WITH p AS (\n",
+        "  SELECT ts_execucao, max(versao_modelo) AS versao_modelo, count(*) AS alunos,\n",
+        "         sum(CASE WHEN NOT fora_dominio AND sinalizado THEN 1 ELSE 0 END)\n",
+        "           / sum(CASE WHEN NOT fora_dominio THEN 1 ELSE 0 END) AS taxa_sinalizados,\n",
+        "         avg(CASE WHEN fora_dominio THEN 1.0 ELSE 0.0 END) AS taxa_fora_dominio\n",
+        "  FROM monitoramento_predicoes GROUP BY ts_execucao),\n",
+        "a AS (SELECT ts_execucao, count(*) AS n_alertas FROM monitoramento_alertas GROUP BY ts_execucao),\n",
+        "d AS (SELECT ts_execucao, max(psi) AS psi_max FROM monitoramento_drift\n",
+        "      WHERE periodo LIKE 'inferencia%' GROUP BY ts_execucao)\n",
+        "SELECT p.ts_execucao, p.versao_modelo, p.alunos, p.taxa_sinalizados, p.taxa_fora_dominio,\n",
+        "       coalesce(a.n_alertas, 0) AS n_alertas, d.psi_max\n",
+        "FROM p LEFT JOIN a USING (ts_execucao) LEFT JOIN d USING (ts_execucao)\n",
+        "ORDER BY p.ts_execucao DESC"
+      ]
+    },
+    {
+      "name": "ds_qualidade",
+      "displayName": "Qualidade da silver",
+      "queryLines": [
+        "SELECT cast(ano_pede AS STRING) AS ano, verificacao,\n",
+        "       CASE WHEN bloqueante THEN 'Bloqueante' ELSE 'Informativa' END AS tipo,\n",
+        "       qt_avaliados, qt_falhas, pct_falhas,\n",
+        "       CASE WHEN bloqueante THEN qt_falhas ELSE 0 END AS falhas_bloqueantes,\n",
+        "       CASE WHEN bloqueante THEN 0 ELSE qt_falhas END AS falhas_informativas,\n",
+        "       (SELECT count(*) FROM silver_pede) AS registros\n",
+        "FROM qualidade_silver\n",
+        "WHERE ts_execucao = (SELECT max(ts_execucao) FROM qualidade_silver)\n",
+        "ORDER BY bloqueante DESC, verificacao, ano"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "monitoramento",
+      "displayName": "Monitoramento",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "cabecalho",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Monitoramento do modelo “piorou” — Passos Mágicos\n",
+                "\n",
+                "Previsões em lote dos alunos de 2025 com o modelo `@champion`, drift das features em relação ao treino (pares 2022→2023) e alertas do plano de monitoramento. Atualizado a cada execução do Job `monitoramento_passos_magicos`. **As previsões são sinais de apoio à equipe pedagógica, nunca decisões sobre um aluno.** Nenhum identificador de aluno é exibido."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-alunos",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "alunos",
+                      "expression": "`alunos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "alunos",
+                  "displayName": "Alunos pontuados"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Alunos pontuados",
+                "showDescription": true,
+                "description": "Última execução"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-sinalizados",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "taxa_sinalizados",
+                      "expression": "`taxa_sinalizados`"
+                    },
+                    {
+                      "name": "sinalizados",
+                      "expression": "`sinalizados`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "taxa_sinalizados",
+                  "displayName": "Sinalizados",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "formatTemplate": "{{ @formatted }} ({{ sinalizados }} alunos)"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Sinalizados",
+                "showDescription": true,
+                "description": "Dentro do domínio de treino"
+              }
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-fora-dominio",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "taxa_fora_dominio",
+                      "expression": "`taxa_fora_dominio`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "taxa_fora_dominio",
+                  "displayName": "Fora do domínio",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Fora do domínio",
+                "showDescription": true,
+                "description": "Perfis que o modelo não viu (alerta > 5%)"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-alertas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "n_alertas",
+                      "expression": "`n_alertas`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "n_alertas",
+                  "displayName": "Alertas disparados"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Alertas disparados",
+                "showDescription": true,
+                "description": "Regras do plano de monitoramento"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-psi",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "psi_max",
+                      "expression": "`psi_max`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "psi_max",
+                  "displayName": "Maior PSI",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Maior PSI",
+                "showDescription": true,
+                "description": "Drift da feature que mais mudou (alerta ≥ 0,25)"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-versao",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_kpi",
+                  "fields": [
+                    {
+                      "name": "versao_modelo",
+                      "expression": "`versao_modelo`"
+                    },
+                    {
+                      "name": "limiar",
+                      "expression": "`limiar`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "versao_modelo",
+                  "displayName": "Modelo em produção",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  },
+                  "formatTemplate": "v{{ @formatted }} · limiar {{ limiar }}"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Modelo em produção",
+                "showDescription": true,
+                "description": "Versão @champion e limiar"
+              }
+            }
+          },
+          "position": {
+            "x": 10,
+            "y": 2,
+            "width": 2,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "sinalizados-por-fase",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_fase",
+                  "fields": [
+                    {
+                      "name": "fase_label",
+                      "expression": "`fase_label`"
+                    },
+                    {
+                      "name": "taxa_sinalizados",
+                      "expression": "`taxa_sinalizados`"
+                    },
+                    {
+                      "name": "dominio",
+                      "expression": "`dominio`"
+                    },
+                    {
+                      "name": "alunos",
+                      "expression": "`alunos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "fase_label",
+                  "displayName": "Fase",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "custom-order",
+                      "orderedValues": [
+                        "ALFA",
+                        "Fase 1",
+                        "Fase 2",
+                        "Fase 3",
+                        "Fase 4",
+                        "Fase 5",
+                        "Fase 6",
+                        "Fase 7",
+                        "Fase 8",
+                        "Fase 9",
+                        "Fase 10",
+                        "Fase 11"
+                      ]
+                    }
+                  }
+                },
+                "y": {
+                  "fieldName": "taxa_sinalizados",
+                  "displayName": "Taxa de sinalizados",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "dominio",
+                  "displayName": "Domínio",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Dentro do domínio",
+                        "color": "#2272B4"
+                      },
+                      {
+                        "value": "Fora do domínio de treino",
+                        "color": "#E8684A"
+                      }
+                    ]
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "alunos",
+                    "displayName": "Alunos"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Taxa de sinalizados por fase",
+                "showDescription": true,
+                "description": "Sinais concentrados nas fases iniciais. Fases 9 a 11 só existem na escala de 2025: fora do domínio, previsão não deve ser usada."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 8,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "sinalizados-por-genero",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_genero",
+                  "fields": [
+                    {
+                      "name": "genero_label",
+                      "expression": "`genero_label`"
+                    },
+                    {
+                      "name": "taxa_sinalizados",
+                      "expression": "`taxa_sinalizados`"
+                    },
+                    {
+                      "name": "alunos",
+                      "expression": "`alunos`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "genero_label",
+                  "displayName": "Gênero",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "taxa_sinalizados",
+                  "displayName": "Taxa de sinalizados",
+                  "scale": {
+                    "type": "quantitative"
+                  },
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                },
+                "color": {
+                  "fieldName": "genero_label",
+                  "displayName": "Gênero",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Feminino",
+                        "color": "#7B5EA7"
+                      },
+                      {
+                        "value": "Masculino",
+                        "color": "#3BA272"
+                      }
+                    ]
+                  }
+                },
+                "extra": [
+                  {
+                    "fieldName": "alunos",
+                    "displayName": "Alunos"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Viés: sinalizados por gênero",
+                "showDescription": true,
+                "description": "Gênero não é feature. Alerta se a diferença passar de 10 p.p."
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 5,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "psi-por-feature",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_drift",
+                  "fields": [
+                    {
+                      "name": "feature",
+                      "expression": "`feature`"
+                    },
+                    {
+                      "name": "psi",
+                      "expression": "`psi`"
+                    },
+                    {
+                      "name": "periodo_label",
+                      "expression": "`periodo_label`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "mark": {
+                "layout": "group"
+              },
+              "encodings": {
+                "x": {
+                  "fieldName": "feature",
+                  "displayName": "Feature",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                },
+                "y": {
+                  "fieldName": "psi",
+                  "displayName": "PSI",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "periodo_label",
+                  "displayName": "Período",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Teste 2023 (controle)",
+                        "color": "#8C99A6"
+                      },
+                      {
+                        "value": "População 2025",
+                        "color": "#E8684A"
+                      }
+                    ]
+                  }
+                }
+              },
+              "annotations": [
+                {
+                  "type": "horizontal-line",
+                  "encodings": {
+                    "y": {
+                      "dataValue": "0.25",
+                      "dataType": "DOUBLE"
+                    },
+                    "label": {
+                      "value": "Limite de alerta (0,25)"
+                    },
+                    "color": {
+                      "value": "#E8684A"
+                    }
+                  }
+                }
+              ],
+              "frame": {
+                "showTitle": true,
+                "title": "Drift das features (PSI) em relação ao treino",
+                "showDescription": true,
+                "description": "Cinza: teste 2023, com rótulo, em que o modelo passou no gate. Coral: população atual. Acima da linha = mudança relevante."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 8,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "distribuicao-probabilidades",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_prob",
+                  "fields": [
+                    {
+                      "name": "bin(prob_piorou, binWidth=0.05)",
+                      "expression": "BIN_FLOOR(`prob_piorou`, 0.05)"
+                    },
+                    {
+                      "name": "count(*)",
+                      "expression": "COUNT(`*`)"
+                    },
+                    {
+                      "name": "dominio",
+                      "expression": "`dominio`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "histogram",
+              "encodings": {
+                "x": {
+                  "fieldName": "bin(prob_piorou, binWidth=0.05)",
+                  "displayName": "Probabilidade de piorar",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "count(*)",
+                  "displayName": "Alunos",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "dominio",
+                  "displayName": "Domínio",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Dentro do domínio",
+                        "color": "#2272B4"
+                      },
+                      {
+                        "value": "Fora do domínio de treino",
+                        "color": "#E8684A"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Distribuição das probabilidades",
+                "showDescription": true,
+                "description": "Acima do limiar do modelo, o aluno é sinalizado."
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 11,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "tabela-alertas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_alertas",
+                  "fields": [
+                    {
+                      "name": "regra",
+                      "expression": "`regra`"
+                    },
+                    {
+                      "name": "alvo",
+                      "expression": "`alvo`"
+                    },
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    },
+                    {
+                      "name": "limite",
+                      "expression": "`limite`"
+                    },
+                    {
+                      "name": "mensagem",
+                      "expression": "`mensagem`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "regra",
+                    "displayName": "Regra"
+                  },
+                  {
+                    "fieldName": "alvo",
+                    "displayName": "Alvo"
+                  },
+                  {
+                    "fieldName": "valor",
+                    "displayName": "Valor",
+                    "format": {
+                      "type": "number",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 3
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "limite",
+                    "displayName": "Limite"
+                  },
+                  {
+                    "fieldName": "mensagem",
+                    "displayName": "O que significa"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Alertas da última execução"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 17,
+            "width": 12,
+            "height": 5
+          }
+        },
+        {
+          "widget": {
+            "name": "tabela-historico",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_historico",
+                  "fields": [
+                    {
+                      "name": "ts_execucao",
+                      "expression": "`ts_execucao`"
+                    },
+                    {
+                      "name": "versao_modelo",
+                      "expression": "`versao_modelo`"
+                    },
+                    {
+                      "name": "alunos",
+                      "expression": "`alunos`"
+                    },
+                    {
+                      "name": "taxa_sinalizados",
+                      "expression": "`taxa_sinalizados`"
+                    },
+                    {
+                      "name": "taxa_fora_dominio",
+                      "expression": "`taxa_fora_dominio`"
+                    },
+                    {
+                      "name": "n_alertas",
+                      "expression": "`n_alertas`"
+                    },
+                    {
+                      "name": "psi_max",
+                      "expression": "`psi_max`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "ts_execucao",
+                    "displayName": "Execução (UTC)"
+                  },
+                  {
+                    "fieldName": "versao_modelo",
+                    "displayName": "Versão do modelo"
+                  },
+                  {
+                    "fieldName": "alunos",
+                    "displayName": "Alunos"
+                  },
+                  {
+                    "fieldName": "taxa_sinalizados",
+                    "displayName": "Sinalizados",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "taxa_fora_dominio",
+                    "displayName": "Fora do domínio",
+                    "format": {
+                      "type": "number-percent",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "n_alertas",
+                    "displayName": "Alertas"
+                  },
+                  {
+                    "fieldName": "psi_max",
+                    "displayName": "Maior PSI",
+                    "format": {
+                      "type": "number",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Histórico de execuções",
+                "showDescription": true,
+                "description": "Uma linha por execução do monitoramento. Cresce a cada mês."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 22,
+            "width": 12,
+            "height": 4
+          }
+        }
+      ]
+    },
+    {
+      "name": "qualidade",
+      "displayName": "Qualidade dos dados",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "cabecalho-qualidade",
+            "multilineTextboxSpec": {
+              "lines": [
+                "# Qualidade dos dados (camada silver)\n",
+                "\n",
+                "Verificações executadas pelo notebook 03 a cada carga. **Bloqueantes** precisam ter zero falhas para o pipeline seguir. **Informativas** são registradas e tratadas (ex.: valores ajustados, nulos esperados)."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-falhas-bloqueantes",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_qualidade",
+                  "fields": [
+                    {
+                      "name": "sum(falhas_bloqueantes)",
+                      "expression": "SUM(`falhas_bloqueantes`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(falhas_bloqueantes)",
+                  "displayName": "Falhas bloqueantes"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Falhas bloqueantes",
+                "showDescription": true,
+                "description": "Precisa ser 0 para o pipeline seguir"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-falhas-informativas",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_qualidade",
+                  "fields": [
+                    {
+                      "name": "sum(falhas_informativas)",
+                      "expression": "SUM(`falhas_informativas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(falhas_informativas)",
+                  "displayName": "Ocorrências informativas"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Ocorrências informativas",
+                "showDescription": true,
+                "description": "Registradas e tratadas na silver"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "kpi-registros",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_qualidade",
+                  "fields": [
+                    {
+                      "name": "registros",
+                      "expression": "MAX(`registros`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "registros",
+                  "displayName": "Registros avaliados"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Registros avaliados",
+                "showDescription": true,
+                "description": "Alunos × ano na silver (2022 a 2025)"
+              }
+            }
+          },
+          "position": {
+            "x": 8,
+            "y": 2,
+            "width": 4,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "pivot-qualidade",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "ds_qualidade",
+                  "fields": [
+                    {
+                      "name": "tipo",
+                      "expression": "`tipo`"
+                    },
+                    {
+                      "name": "verificacao",
+                      "expression": "`verificacao`"
+                    },
+                    {
+                      "name": "ano",
+                      "expression": "`ano`"
+                    },
+                    {
+                      "name": "sum(qt_falhas)",
+                      "expression": "SUM(`qt_falhas`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "pivot",
+              "encodings": {
+                "rows": [
+                  {
+                    "fieldName": "tipo"
+                  },
+                  {
+                    "fieldName": "verificacao"
+                  }
+                ],
+                "columns": [
+                  {
+                    "fieldName": "ano"
+                  }
+                ],
+                "cell": {
+                  "type": "multi-cell",
+                  "fields": [
+                    {
+                      "fieldName": "sum(qt_falhas)",
+                      "cellType": "text",
+                      "style": {
+                        "type": "basic",
+                        "rules": [
+                          {
+                            "condition": {
+                              "operand": {
+                                "type": "data-value",
+                                "value": "0"
+                              },
+                              "operator": ">"
+                            },
+                            "backgroundColor": {
+                              "hex": "#F6C9BD"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Falhas por verificação e ano",
+                "showDescription": true,
+                "description": "Células destacadas têm ocorrências."
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 12,
+            "height": 9
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F7F8FA",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#E4E7EB",
+        "dark": "#2A333B"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#2272B4",
+        "#E8684A",
+        "#8C99A6",
+        "#7B5EA7",
+        "#3BA272",
+        "#F2B134",
+        "#1D425C"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}

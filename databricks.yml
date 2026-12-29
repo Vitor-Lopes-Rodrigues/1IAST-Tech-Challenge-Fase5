@@ -16,6 +16,18 @@ bundle:
 include:
   - resources/*.yml
 
+variables:
+  catalog:
+    description: Catálogo do Unity Catalog com as tabelas do projeto
+    default: workspace
+  schema:
+    description: Schema com as tabelas do projeto
+    default: passos_magicos
+  warehouse_id:
+    description: SQL Warehouse usado pelo painel (encontrado pelo nome, sem ID fixo no repositório)
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
 sync:
   exclude:
     - data/**
