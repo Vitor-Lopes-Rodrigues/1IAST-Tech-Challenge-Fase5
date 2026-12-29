@@ -1,0 +1,29 @@
+# Job só de monitoramento (notebook 07): pontua a população atual com o @champion,
+# mede drift e grava alertas. Pensado para rodar agendado, sem retreinar nada.
+resources:
+  jobs:
+    monitoramento_passos_magicos:
+      name: monitoramento_passos_magicos
+      description: >
+        Monitoramento mensal do modelo "piorou": inferência em lote, drift (PSI) e alertas.
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      timeout_seconds: 3600
+      tags:
+        projeto: passos_magicos
+        aidevkit_project: ai-dev-kit
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName}
+
+      # Todo dia 1º, às 6h (horário de Brasília). No target dev (mode: development) o agendamento
+      # fica pausado automaticamente; ative pela interface quando quiser.
+      schedule:
+        quartz_cron_expression: "0 0 6 1 * ?"
+        timezone_id: America/Sao_Paulo
+        pause_status: PAUSED
+
+      tasks:
+        - task_key: monitoramento
+          notebook_task:
+            notebook_path: ../notebooks/07_monitoramento.ipynb
