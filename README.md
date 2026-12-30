@@ -76,6 +76,21 @@ pip install -r requirements.txt
 pytest
 ```
 
+### Com Docker
+
+O pipeline roda no Databricks. O Docker padroniza o que roda fora dele, com versões fixas e sem instalar nada além do Docker:
+
+| Comando | O que faz | Precisa de credencial? |
+|---|---|---|
+| `docker compose run --rm testes` | Roda a suíte de testes | Não |
+| `docker compose run --rm cliente` | Valida o aluno de exemplo | Não |
+| `docker compose run --rm cliente --aluno exemplos/aluno_invalido.json --somente-validar` | Mostra a recusa de uma entrada inválida | Não |
+| `docker compose run --rm cliente --aluno exemplos/aluno_ficticio.json` | Chama o endpoint de Model Serving (REST) e interpreta a resposta | Sim |
+| `docker compose run --rm bundle bundle validate` | Valida os Jobs e o painel no workspace | Sim |
+| `docker compose run --rm bundle bundle deploy` | Publica os Jobs e o painel | Sim |
+
+Para os comandos que falam com o Databricks, copie `.env.example` para `.env` e preencha `DATABRICKS_HOST` e `DATABRICKS_TOKEN`. O `.env` é ignorado pelo git e nenhuma credencial entra nas imagens.
+
 ## Dados e privacidade
 
 A base original contém informações de estudantes e **não é versionada** neste repositório (veja `.gitignore`). Também não devem ser commitados tokens, senhas ou credenciais: use os Databricks Secrets.

@@ -29,3 +29,6 @@ mlartifacts/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Estado local do Databricks Asset Bundle
+.databricks/
