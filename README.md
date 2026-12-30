@@ -6,6 +6,22 @@ Projeto do Datathon da Fase 5 (Pós Tech — AI Scientist). O objetivo é constr
 
 **Ciclo completo:** dados → features → treino → avaliação → registro → deploy → inferência → monitoramento
 
+## Documentação
+
+📄 **[Relatório técnico (PDF)](docs/Datathon_Fase5_Passos_Magicos.pdf)**
+
+O relatório é a documentação principal do projeto, com evidências da execução na Databricks. Ele cobre:
+
+- problema, alvo e momento da previsão;
+- arquitetura e decisões técnicas;
+- qualidade e preparação dos dados;
+- modelagem, comparação com baselines e experimentos no MLflow;
+- registro do modelo e quality gate;
+- deploy, inferência e consumo;
+- análise de erros, viés e explicabilidade;
+- monitoramento, governança, riscos e uso responsável;
+- orquestração com Jobs e painel de monitoramento.
+
 ## Estrutura do repositório
 
 ```
@@ -29,6 +45,7 @@ Projeto do Datathon da Fase 5 (Pós Tech — AI Scientist). O objetivo é constr
 │   ├── test_input_validation.py     # Testes da validação de entrada e do cliente
 │   └── test_monitoring.py           # Testes da gold de inferência, PSI e alertas
 ├── docs/
+│   ├── Datathon_Fase5_Passos_Magicos.pdf   # Relatório técnico
 │   ├── architecture.md
 │   ├── model_card.md
 │   └── monitoring_plan.md
