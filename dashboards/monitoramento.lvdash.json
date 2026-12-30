@@ -88,7 +88,7 @@
       "displayName": "Histórico de execuções",
       "queryLines": [
         "WITH p AS (\n",
-        "  SELECT ts_execucao, max(versao_modelo) AS versao_modelo, count(*) AS alunos,\n",
+        "  SELECT ts_execucao, max(versao_modelo) AS versao_modelo, max(limiar) AS limiar, count(*) AS alunos,\n",
         "         sum(CASE WHEN NOT fora_dominio AND sinalizado THEN 1 ELSE 0 END)\n",
         "           / sum(CASE WHEN NOT fora_dominio THEN 1 ELSE 0 END) AS taxa_sinalizados,\n",
         "         avg(CASE WHEN fora_dominio THEN 1.0 ELSE 0.0 END) AS taxa_fora_dominio\n",
@@ -96,7 +96,7 @@
         "a AS (SELECT ts_execucao, count(*) AS n_alertas FROM monitoramento_alertas GROUP BY ts_execucao),\n",
         "d AS (SELECT ts_execucao, max(psi) AS psi_max FROM monitoramento_drift\n",
         "      WHERE periodo LIKE 'inferencia%' GROUP BY ts_execucao)\n",
-        "SELECT p.ts_execucao, p.versao_modelo, p.alunos, p.taxa_sinalizados, p.taxa_fora_dominio,\n",
+        "SELECT p.ts_execucao, p.versao_modelo, p.limiar, p.alunos, p.taxa_sinalizados, p.taxa_fora_dominio,\n",
         "       coalesce(a.n_alertas, 0) AS n_alertas, d.psi_max\n",
         "FROM p LEFT JOIN a USING (ts_execucao) LEFT JOIN d USING (ts_execucao)\n",
         "ORDER BY p.ts_execucao DESC"
@@ -140,7 +140,7 @@
             "x": 0,
             "y": 0,
             "width": 12,
-            "height": 2
+            "height": 3
           }
         },
         {
@@ -167,7 +167,14 @@
               "encodings": {
                 "value": {
                   "fieldName": "alunos",
-                  "displayName": "Alunos pontuados"
+                  "displayName": "Alunos pontuados",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
                 }
               },
               "frame": {
@@ -180,7 +187,7 @@
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 3,
             "width": 2,
             "height": 3
           }
@@ -197,10 +204,6 @@
                     {
                       "name": "taxa_sinalizados",
                       "expression": "`taxa_sinalizados`"
-                    },
-                    {
-                      "name": "sinalizados",
-                      "expression": "`sinalizados`"
                     }
                   ],
                   "disaggregated": true
@@ -220,21 +223,20 @@
                       "type": "max",
                       "places": 1
                     }
-                  },
-                  "formatTemplate": "{{ @formatted }} ({{ sinalizados }} alunos)"
+                  }
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Sinalizados",
                 "showDescription": true,
-                "description": "Dentro do domínio de treino"
+                "description": "Alunos no domínio"
               }
             }
           },
           "position": {
             "x": 2,
-            "y": 2,
+            "y": 3,
             "width": 2,
             "height": 3
           }
@@ -277,13 +279,13 @@
                 "showTitle": true,
                 "title": "Fora do domínio",
                 "showDescription": true,
-                "description": "Perfis que o modelo não viu (alerta > 5%)"
+                "description": "Alerta acima de 5%"
               }
             }
           },
           "position": {
             "x": 4,
-            "y": 2,
+            "y": 3,
             "width": 2,
             "height": 3
           }
@@ -312,20 +314,20 @@
               "encodings": {
                 "value": {
                   "fieldName": "n_alertas",
-                  "displayName": "Alertas disparados"
+                  "displayName": "Alertas"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Alertas disparados",
+                "title": "Alertas",
                 "showDescription": true,
-                "description": "Regras do plano de monitoramento"
+                "description": "Última execução"
               }
             }
           },
           "position": {
             "x": 6,
-            "y": 2,
+            "y": 3,
             "width": 2,
             "height": 3
           }
@@ -368,13 +370,13 @@
                 "showTitle": true,
                 "title": "Maior PSI",
                 "showDescription": true,
-                "description": "Drift da feature que mais mudou (alerta ≥ 0,25)"
+                "description": "Alerta a partir de 0,25"
               }
             }
           },
           "position": {
             "x": 8,
-            "y": 2,
+            "y": 3,
             "width": 2,
             "height": 3
           }
@@ -391,10 +393,6 @@
                     {
                       "name": "versao_modelo",
                       "expression": "`versao_modelo`"
-                    },
-                    {
-                      "name": "limiar",
-                      "expression": "`limiar`"
                     }
                   ],
                   "disaggregated": true
@@ -407,7 +405,7 @@
               "encodings": {
                 "value": {
                   "fieldName": "versao_modelo",
-                  "displayName": "Modelo em produção",
+                  "displayName": "Modelo",
                   "format": {
                     "type": "number-plain",
                     "decimalPlaces": {
@@ -415,20 +413,20 @@
                       "places": 0
                     }
                   },
-                  "formatTemplate": "v{{ @formatted }} · limiar {{ limiar }}"
+                  "formatTemplate": "v{{ @formatted }}"
                 }
               },
               "frame": {
                 "showTitle": true,
-                "title": "Modelo em produção",
+                "title": "Modelo",
                 "showDescription": true,
-                "description": "Versão @champion e limiar"
+                "description": "Versão @champion"
               }
             }
           },
           "position": {
             "x": 10,
-            "y": 2,
+            "y": 3,
             "width": 2,
             "height": 3
           }
@@ -539,7 +537,7 @@
           },
           "position": {
             "x": 0,
-            "y": 5,
+            "y": 6,
             "width": 8,
             "height": 6
           }
@@ -629,7 +627,7 @@
           },
           "position": {
             "x": 8,
-            "y": 5,
+            "y": 6,
             "width": 4,
             "height": 6
           }
@@ -726,7 +724,7 @@
           },
           "position": {
             "x": 0,
-            "y": 11,
+            "y": 12,
             "width": 8,
             "height": 6
           }
@@ -803,7 +801,7 @@
           },
           "position": {
             "x": 8,
-            "y": 11,
+            "y": 12,
             "width": 4,
             "height": 6
           }
@@ -884,7 +882,7 @@
           },
           "position": {
             "x": 0,
-            "y": 17,
+            "y": 18,
             "width": 12,
             "height": 5
           }
@@ -905,6 +903,10 @@
                     {
                       "name": "versao_modelo",
                       "expression": "`versao_modelo`"
+                    },
+                    {
+                      "name": "limiar",
+                      "expression": "`limiar`"
                     },
                     {
                       "name": "alunos",
@@ -943,6 +945,17 @@
                   {
                     "fieldName": "versao_modelo",
                     "displayName": "Versão do modelo"
+                  },
+                  {
+                    "fieldName": "limiar",
+                    "displayName": "Limiar",
+                    "format": {
+                      "type": "number",
+                      "decimalPlaces": {
+                        "type": "exact",
+                        "places": 4
+                      }
+                    }
                   },
                   {
                     "fieldName": "alunos",
@@ -997,7 +1010,7 @@
           },
           "position": {
             "x": 0,
-            "y": 22,
+            "y": 23,
             "width": 12,
             "height": 4
           }
@@ -1025,7 +1038,7 @@
             "x": 0,
             "y": 0,
             "width": 12,
-            "height": 2
+            "height": 3
           }
         },
         {
@@ -1059,13 +1072,13 @@
                 "showTitle": true,
                 "title": "Falhas bloqueantes",
                 "showDescription": true,
-                "description": "Precisa ser 0 para o pipeline seguir"
+                "description": "Precisa ser 0"
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 3,
             "width": 4,
             "height": 3
           }
@@ -1107,7 +1120,7 @@
           },
           "position": {
             "x": 4,
-            "y": 2,
+            "y": 3,
             "width": 4,
             "height": 3
           }
@@ -1136,20 +1149,27 @@
               "encodings": {
                 "value": {
                   "fieldName": "registros",
-                  "displayName": "Registros avaliados"
+                  "displayName": "Registros avaliados",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "exact",
+                      "places": 0
+                    }
+                  }
                 }
               },
               "frame": {
                 "showTitle": true,
                 "title": "Registros avaliados",
                 "showDescription": true,
-                "description": "Alunos × ano na silver (2022 a 2025)"
+                "description": "Alunos × ano (2022 a 2025)"
               }
             }
           },
           "position": {
             "x": 8,
-            "y": 2,
+            "y": 3,
             "width": 4,
             "height": 3
           }
@@ -1238,7 +1258,7 @@
           },
           "position": {
             "x": 0,
-            "y": 5,
+            "y": 6,
             "width": 12,
             "height": 9
           }
