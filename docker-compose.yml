@@ -1,0 +1,38 @@
+# Serviços do projeto Passos Mágicos. Exemplos:
+#
+#   docker compose run --rm testes                         # 107 testes (sem credenciais)
+#   docker compose run --rm cliente                        # valida o aluno de exemplo (sem credenciais)
+#   docker compose run --rm cliente --aluno exemplos/aluno_ficticio.json      # chama o endpoint
+#   docker compose run --rm cliente --aluno exemplos/aluno_invalido.json --somente-validar
+#   docker compose run --rm bundle bundle validate         # valida Jobs + painel no workspace
+#   docker compose run --rm bundle bundle deploy           # publica Jobs + painel
+#
+# Credenciais: copie .env.example para .env e preencha (o .env é ignorado pelo git).
+x-credenciais: &credenciais
+  # Lidas do .env (ou do ambiente). Vazias se não existirem: testes e validação local funcionam sem elas.
+  environment:
+    DATABRICKS_HOST: ${DATABRICKS_HOST:-}
+    DATABRICKS_TOKEN: ${DATABRICKS_TOKEN:-}
+
+services:
+  testes:
+    build:
+      context: .
+      target: testes
+    image: passos-magicos/testes
+
+  cliente:
+    build:
+      context: .
+      target: cliente
+    image: passos-magicos/cliente
+    <<: *credenciais
+
+  bundle:
+    build:
+      context: .
+      target: bundle
+    image: passos-magicos/bundle
+    <<: *credenciais
+    volumes:
+      - .:/repo

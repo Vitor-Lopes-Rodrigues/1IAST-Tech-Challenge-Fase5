@@ -1,0 +1,41 @@
+# Declarative Automation Bundle (Databricks Asset Bundle) do projeto Passos Mágicos.
+#
+# Define, como código, os Jobs que executam o pipeline no Databricks:
+#   - pipeline_passos_magicos: 01 → 07, com o quality gate decidindo se o deploy acontece;
+#   - monitoramento_passos_magicos: só o notebook 07, para rodar agendado.
+#
+# Uso (na raiz do repositório, com o perfil do Databricks CLI configurado):
+#   databricks bundle validate            # confere a configuração
+#   databricks bundle deploy              # envia o código e cria/atualiza os Jobs
+#   databricks bundle run pipeline_passos_magicos
+#
+# Nenhuma credencial fica aqui: a autenticação vem do perfil do CLI (~/.databrickscfg).
+bundle:
+  name: passos_magicos
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Catálogo do Unity Catalog com as tabelas do projeto
+    default: workspace
+  schema:
+    description: Schema com as tabelas do projeto
+    default: passos_magicos
+  warehouse_id:
+    description: SQL Warehouse usado pelo painel (encontrado pelo nome, sem ID fixo no repositório)
+    lookup:
+      warehouse: Serverless Starter Warehouse
+
+sync:
+  exclude:
+    - data/**
+    - .venv*/**
+    - "**/__pycache__/**"
+
+targets:
+  dev:
+    # Modo desenvolvimento: prefixa os Jobs com "[dev <usuário>]" e mantém agendamentos pausados.
+    mode: development
+    default: true

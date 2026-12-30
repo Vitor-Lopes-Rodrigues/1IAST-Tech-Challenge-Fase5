@@ -1,0 +1,14 @@
+# Nada de dados, ambientes locais, segredos ou histórico do git nas imagens
+.git
+.venv*
+data/
+**/__pycache__
+**/.pytest_cache
+.databricks/
+.env
+*.xlsx
+*.xls
+*.csv
+*.parquet
+mlruns/
+.vscode/

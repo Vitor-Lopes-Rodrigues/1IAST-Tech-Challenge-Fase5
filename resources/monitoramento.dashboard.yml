@@ -1,0 +1,11 @@
+# Painel de monitoramento (AI/BI Dashboard): lê as tabelas gravadas pelo notebook 07
+# (monitoramento_predicoes, monitoramento_drift, monitoramento_alertas) e a qualidade da silver.
+# Só mostra dados agregados: nenhum RA ou identificador de aluno.
+resources:
+  dashboards:
+    painel_monitoramento:
+      display_name: "Passos Mágicos - Monitoramento do modelo"
+      file_path: ../dashboards/monitoramento.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${var.schema}
